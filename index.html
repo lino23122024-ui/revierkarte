@@ -1033,5 +1033,229 @@ render();
 loadShared();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 </script>
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").then(r=>r.update());let rl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl){rl=false;location.reload()}});</script></body>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").then(r=>r.update());let rl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl){rl=false;location.reload()}});</script><!--STRECKE-->
+<style>
+#pStrecke table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 2px}
+#pStrecke td,#pStrecke th{padding:5px 4px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+#pStrecke .n{text-align:right;white-space:nowrap}
+#pStrecke td small{display:block;color:#666;font-size:11px;margin-top:2px}
+.kmk{width:22px;height:22px;border-radius:50%;background:#b71c1c;border:2px solid #fff;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.kico{background:#b71c1c}
+.k-fall{background:#757575}
+</style>
+<div class="panel" id="pStrecke">
+  <h2>Streckenbuch<button data-sclose>✕</button></h2>
+  <div class="row" style="align-items:flex-end">
+    <div><label>Jagdjahr (1.4.–31.3.)</label><select id="sJahr"></select></div>
+    <div style="flex:0 0 auto"><button class="p" id="sNeu">＋ Stück erfassen</button></div>
+  </div>
+  <div id="sSum"></div>
+  <input id="sQ" placeholder="Suchen (Wildart, Ort, Erleger, Notiz)" style="margin-top:8px">
+  <div id="sList"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:#222;margin-top:12px"><input type="checkbox" id="sMap" style="width:auto;margin:0"> Erlegeorte dieses Jagdjahres auf der Karte zeigen</label>
+  <h2 style="margin-top:18px">Sichern &amp; Exportieren</h2>
+  <p class="muted">Das Streckenbuch wird nur auf diesem Gerät gespeichert. Es wird nicht hochgeladen und ist nicht Teil der öffentlichen Karte. Mach regelmäßig eine Sicherung und lege sie z. B. in „Dateien“ (iCloud Drive) ab. Du kannst die Sicherung auch Claude schicken, dann liegt sie zusätzlich privat in deinem Projekt.</p>
+  <div class="btns">
+    <button class="p" id="sBak">Sicherung speichern</button>
+    <button id="sCsv">Alle Einträge als CSV (Excel)</button>
+    <button id="sCsvSum">Jahresstrecke als CSV</button>
+    <button id="sImpB">Sicherung einlesen</button>
+  </div>
+  <input type="file" id="sImp" accept=".json,application/json" style="display:none">
+  <p class="muted" id="sLast"></p>
+</div>
+<div class="panel" id="pKill">
+  <h2><span id="kTitle">Stück erfassen</span><button data-sclose>✕</button></h2>
+  <div class="row"><div><label>Datum</label><input type="date" id="kDat"></div><div><label>Uhrzeit</label><input type="time" id="kZeit"></div></div>
+  <label>Wildart</label><select id="kArt"></select>
+  <input id="kArtS" placeholder="Welche Wildart?" style="display:none;margin-top:6px">
+  <div class="row">
+    <div><label>Geschlecht</label><select id="kGes"></select></div>
+    <div><label>Altersklasse</label><select id="kAK"></select></div>
+  </div>
+  <div class="row">
+    <div><label>Abgang</label><select id="kAbg"><option value="erlegt">erlegt</option><option value="fallwild_verkehr">Fallwild – Straßenverkehr</option><option value="fallwild_sonst">Fallwild – sonstiges</option></select></div>
+    <div><label>Jagdart</label><select id="kJA"><option value="">–</option><option>Ansitz</option><option>Pirsch</option><option>Drückjagd</option><option>Gesellschaftsjagd</option><option>Fallenjagd</option><option>Baujagd</option><option>Sonstige</option></select></div>
+  </div>
+  <div class="row">
+    <div><label>Gewicht aufgebrochen (kg)</label><input id="kKg" inputmode="decimal" placeholder="z. B. 14,5"></div>
+    <div><label>Erleger</label><input id="kErl"></div>
+  </div>
+  <label>Ort / Einrichtung</label><select id="kEinr"></select>
+  <p class="muted" id="kPos" style="margin:6px 0 0"></p>
+  <div class="btns" style="margin-top:6px"><button id="kGps">📍 Mein Standort</button><button id="kTap">Auf Karte wählen</button><button id="kPosDel" style="display:none">Position entfernen</button></div>
+  <div class="row">
+    <div><label>Wildmarke / Trichinen-Nr.</label><input id="kMarke"></div>
+    <div><label>Verwertung</label><select id="kVerw"><option value="">–</option><option>Eigenverbrauch</option><option>Verkauf an Privat</option><option>Wildhändler / Gastronomie</option><option>Entsorgt (Tierkörperbeseitigung)</option><option>Sonstiges</option></select></div>
+  </div>
+  <label>Notiz (Schuss, Nachsuche, Befund …)</label><textarea id="kNotiz"></textarea>
+  <label>Foto</label>
+  <div id="kFotoBox" style="display:none;margin-bottom:6px"><img id="kImg" style="width:100%;max-height:260px;object-fit:cover;border-radius:8px;background:#ddd" alt="Foto des Stücks"></div>
+  <div class="row"><label class="fotobtn" style="margin:0"><input type="file" id="kFoto" accept="image/*" style="display:none"><span id="kFotoLbl">📷 Foto hinzufügen</span></label><button id="kFotoDel" style="display:none;flex:0 0 auto">Foto entfernen</button></div>
+  <div class="btns">
+    <button class="p" id="kSave">Speichern</button>
+    <button id="kBack">Abbrechen</button>
+    <button class="d" id="kDel">Löschen</button>
+  </div>
+</div>
+<script>
+(()=>{"use strict";
+const SK="gjb_bg3_strecke_v1",SKB="gjb_bg3_strecke_lastbackup",SKE="gjb_bg3_strecke_erleger",SKM="gjb_bg3_strecke_karte";
+const ARTEN={
+  reh:{n:"Rehwild",ak:["Kitz","Jährling / Schmalreh","mehrjährig"],g:["Bock","Ricke"]},
+  sau:{n:"Schwarzwild",ak:["Frischling","Überläufer","2 Jahre und älter"],g:["Keiler","Bache"]},
+  dam:{n:"Damwild",ak:["Kalb","Schmaltier / Schmalspießer","mehrjährig"],g:["Hirsch","Alttier"]},
+  fuchs:"Fuchs",dachs:"Dachs",waschbaer:"Waschbär",marderhund:"Marderhund",steinmarder:"Steinmarder",baummarder:"Baummarder",iltis:"Iltis",
+  hase:"Feldhase",kanin:"Wildkaninchen",nutria:"Nutria",fasan:"Fasan",ringeltaube:"Ringeltaube",stockente:"Stockente",
+  graugans:"Graugans",kanadagans:"Kanadagans",nilgans:"Nilgans",kraehe:"Rabenkrähe",elster:"Elster",blaesshuhn:"Blässhuhn",schnepfe:"Waldschnepfe",
+  sonst:"Sonstige Wildart"};
+for(const k in ARTEN)if(typeof ARTEN[k]==="string")ARTEN[k]={n:ARTEN[k],ak:["Jungtier","adult"],g:null};
+const ABG={erlegt:"erlegt",fallwild_verkehr:"Fallwild – Straßenverkehr",fallwild_sonst:"Fallwild – sonstiges"};
+let S=[];try{S=JSON.parse(localStorage.getItem(SK)||"[]")}catch(e){S=[]}
+const save=()=>{localStorage.setItem(SK,JSON.stringify(S));renderS()};
+const newId=()=>"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString()};
+const jj=d=>{const y=+d.slice(0,4),m=+d.slice(5,7);return m>=4?y:y-1};
+const jjL=y=>`${y}/${String((y+1)%100).padStart(2,"0")}`;
+const dDE=d=>d?d.split("-").reverse().join("."):"";
+const artN=s=>s.art==="sonst"&&s.art_text?s.art_text:(ARTEN[s.art]||ARTEN.sonst).n;
+const gesN=s=>{const a=ARTEN[s.art]||ARTEN.sonst;if(s.ges==="u"||!s.ges)return"";return a.g?a.g[s.ges==="m"?0:1]:(s.ges==="m"?"männlich":"weiblich")};
+const einr=id=>id&&typeof data!=="undefined"?data.find(e=>e.id===id):null;
+const ortN=s=>{const e=einr(s.einr);return e?label(e):(s.einr_name||"")};
+const posOf=s=>{if(isFinite(s.lat)&&isFinite(s.lon))return[s.lat,s.lon];const e=einr(s.einr);return e?[e.lat,e.lon]:null};
+const isFall=s=>/^fallwild/.test(s.abgang);
+const srt=(a,b)=>(a.datum+(a.zeit||"")).localeCompare(b.datum+(b.zeit||""));
+function lfd(){const m={},c={};for(const s of [...S].sort(srt)){const y=jj(s.datum);c[y]=(c[y]||0)+1;m[s.id]=c[y]}return m}
+
+// ---- Leiste, Panels ----
+const bS=document.createElement("button");bS.id="bStrecke";bS.textContent="Strecke";bS.title="Streckenbuch";
+$("bMenu").before(bS);
+bS.onclick=()=>{renderS();show("pStrecke")};
+$("sNeu").onclick=()=>openK();
+const narrow=()=>{$("bAddTop").textContent=innerWidth<=430?"＋":"＋ Eintragen"};narrow();addEventListener("resize",narrow);
+document.querySelectorAll("[data-sclose]").forEach(b=>b.onclick=()=>{if(b.closest("#pKill"))cancelK();else closePanels()});
+
+// ---- Karte ----
+const kl=L.layerGroup();let onMap=localStorage.getItem(SKM)==="1";
+$("sMap").checked=onMap;
+$("sMap").onchange=()=>{onMap=$("sMap").checked;localStorage.setItem(SKM,onMap?"1":"0");drawMap()};
+function drawMap(){kl.clearLayers();if(!onMap){map.removeLayer(kl);return}kl.addTo(map);const y=+$("sJahr").value,n=lfd();
+  for(const s of S){if(jj(s.datum)!==y)continue;const p=posOf(s);if(!p)continue;
+    L.marker(p,{icon:L.divIcon({className:"",html:`<div class="kmk${isFall(s)?" k-fall":""}">${n[s.id]}</div>`,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:500})
+      .bindTooltip(`${dDE(s.datum)} · ${esc(artN(s))} ${esc(gesN(s))}`).on("click",()=>openK(s.id)).addTo(kl)}}
+
+// ---- Liste & Übersicht ----
+function years(){const ys=new Set(S.map(s=>jj(s.datum)));ys.add(jj(today()));return[...ys].sort((a,b)=>b-a)}
+function renderS(){
+  const sel=$("sJahr"),old=sel.value;sel.innerHTML=years().map(y=>`<option value="${y}">${jjL(y)}</option>`).join("");
+  if(old&&[...sel.options].some(o=>o.value===old))sel.value=old;
+  const y=+sel.value,rows=S.filter(s=>jj(s.datum)===y),n=lfd();
+  // Übersicht
+  const by={};for(const s of rows){const k=s.art==="sonst"?"sonst:"+artN(s):s.art;(by[k]=by[k]||[]).push(s)}
+  const order=Object.keys(ARTEN);const ks=Object.keys(by).sort((a,b)=>order.indexOf(a.split(":")[0])-order.indexOf(b.split(":")[0])||a.localeCompare(b));
+  let h="";
+  for(const k of ks){const l=by[k],a=ARTEN[k.split(":")[0]];const m=l.filter(s=>s.ges==="m").length,w=l.filter(s=>s.ges==="w").length,f=l.filter(isFall).length;
+    let det="";if(a.g){det=["m","w"].map((g,i)=>{const p=a.ak.map(ak=>[ak,l.filter(s=>s.ges===g&&s.ak===ak).length]).filter(x=>x[1]);return p.length?a.g[i]+": "+p.map(x=>`${x[1]} ${x[0]}`).join(", "):""}).filter(Boolean).join(" · ")}
+    h+=`<tr><td>${esc(artN(l[0]))}${det?`<small>${esc(det)}</small>`:""}</td><td class="n"><b>${l.length}</b></td><td class="n">${m}</td><td class="n">${w}</td><td class="n">${f||""}</td></tr>`}
+  $("sSum").innerHTML=rows.length?`<table><tr><th>Jahresstrecke ${jjL(y)}</th><th class="n">ges.</th><th class="n">♂</th><th class="n">♀</th><th class="n">Fallw.</th></tr>${h}</table><p class="muted" style="margin:2px 0 0">${rows.length} Stück gesamt, davon ${rows.filter(isFall).length} Fallwild.</p>`:`<p class="muted">In diesem Jagdjahr ist noch nichts eingetragen.</p>`;
+  // Einträge
+  const q=$("sQ").value.toLowerCase();
+  const list=rows.filter(s=>!q||[artN(s),gesN(s),s.ak,ortN(s),s.erleger,s.notiz,s.marke,s.jagdart,ABG[s.abgang]].join(" ").toLowerCase().includes(q)).sort(srt).reverse();
+  $("sList").innerHTML=list.map(s=>`<div class="item" data-id="${s.id}"><div class="ico ${isFall(s)?"k-fall":"kico"}">${n[s.id]}</div><div class="t"><b>${esc(artN(s))}${gesN(s)?" · "+esc(gesN(s)):""}${s.ak?" · "+esc(s.ak):""}</b><span>${dDE(s.datum)}${s.zeit?" "+s.zeit:""}${isFall(s)?" · "+ABG[s.abgang]:""}${ortN(s)?" · "+esc(ortN(s)):""}${s.kg?" · "+esc(String(s.kg).replace(".",","))+" kg":""}${s.erleger?" · "+esc(s.erleger):""}${s.foto?" · 📷":""}</span></div></div>`).join("");
+  $("sList").querySelectorAll(".item").forEach(d=>d.onclick=()=>openK(d.dataset.id));
+  const t=localStorage.getItem(SKB);$("sLast").textContent=S.length?(t?"Letzte Sicherung: "+new Date(t).toLocaleString("de-DE"):"Noch keine Sicherung des Streckenbuchs gemacht."):"";
+  drawMap();
+}
+$("sJahr").onchange=renderS;$("sQ").oninput=renderS;
+
+// ---- Erfassen / Bearbeiten ----
+$("kArt").innerHTML=Object.entries(ARTEN).map(([k,a])=>`<option value="${k}">${a.n}</option>`).join("");
+function fillArt(){const a=ARTEN[$("kArt").value]||ARTEN.sonst,g=$("kGes").value||"u",ak=$("kAK").value;
+  $("kGes").innerHTML=`<option value="m">${a.g?"männlich ("+a.g[0]+")":"männlich"}</option><option value="w">${a.g?"weiblich ("+a.g[1]+")":"weiblich"}</option><option value="u">unbekannt</option>`;$("kGes").value=g;
+  $("kAK").innerHTML='<option value="">–</option>'+a.ak.map(x=>`<option>${x}</option>`).join("");$("kAK").value=a.ak.includes(ak)?ak:"";
+  $("kArtS").style.display=$("kArt").value==="sonst"?"block":"none"}
+$("kArt").onchange=fillArt;
+$("kAbg").onchange=()=>{if(/^fallwild/.test($("kAbg").value))$("kJA").value=""};
+let k=null,kNew=false,pick=false;
+function openK(id){
+  const s=id&&S.find(x=>x.id===id);kNew=!s;
+  const t=today();
+  k=s?{...s}:{id:newId(),datum:t.slice(0,10),zeit:t.slice(11,16),art:"reh",ges:"u",ak:"",abgang:"erlegt",jagdart:"Ansitz",kg:"",erleger:localStorage.getItem(SKE)||"",einr:"",marke:"",verwertung:"",notiz:"",foto:""};
+  writeK();show("pKill");
+}
+function writeK(){
+  $("kTitle").textContent=kNew?"Stück erfassen":"Eintrag "+dDE(k.datum);
+  $("kDat").value=k.datum;$("kZeit").value=k.zeit||"";$("kArt").value=ARTEN[k.art]?k.art:"sonst";$("kArtS").value=k.art_text||"";
+  $("kGes").innerHTML=`<option value="${k.ges||"u"}"></option>`;$("kGes").value=k.ges||"u";$("kAK").innerHTML=`<option>${esc(k.ak||"")}</option>`;$("kAK").value=k.ak||"";fillArt();
+  $("kAbg").value=k.abgang||"erlegt";$("kJA").value=k.jagdart||"";$("kKg").value=k.kg?String(k.kg).replace(".",","):"";$("kErl").value=k.erleger||"";
+  const es=(typeof data!=="undefined"?data:[]).filter(e=>e.zustand!=="abgebaut"||e.id===k.einr).sort((a,b)=>(parseInt(a.nr)||1e9)-(parseInt(b.nr)||1e9));
+  $("kEinr").innerHTML='<option value="">– keine / freie Fläche –</option>'+es.map(e=>`<option value="${e.id}">${esc(label(e))}</option>`).join("")+(k.einr&&!einr(k.einr)?`<option value="${esc(k.einr)}">${esc(k.einr_name||"(gelöschte Einrichtung)")}</option>`:"");
+  $("kEinr").value=k.einr||"";
+  $("kMarke").value=k.marke||"";$("kVerw").value=k.verwertung||"";$("kNotiz").value=k.notiz||"";
+  $("kDel").style.display=kNew?"none":"";posK();fotoK();
+}
+function readK(){
+  k.datum=$("kDat").value||today().slice(0,10);k.zeit=$("kZeit").value;k.art=$("kArt").value;k.art_text=k.art==="sonst"?$("kArtS").value.trim():"";
+  k.ges=$("kGes").value;k.ak=$("kAK").value;k.abgang=$("kAbg").value;k.jagdart=$("kJA").value;
+  const kg=$("kKg").value.trim().replace(",",".");k.kg=kg&&isFinite(+kg)?+kg:"";k.erleger=$("kErl").value.trim();
+  k.einr=$("kEinr").value;const e=einr(k.einr);k.einr_name=e?label(e):(k.einr?k.einr_name:"");
+  k.marke=$("kMarke").value.trim();k.verwertung=$("kVerw").value;k.notiz=$("kNotiz").value;
+}
+function posK(){const p=posOf(k),own=isFinite(k.lat)&&isFinite(k.lon);
+  $("kPos").textContent=own?`Fundort/Anschuss: ${k.lat.toFixed(6)}, ${k.lon.toFixed(6)}`+(k.genauigkeit?` (GPS ±${k.genauigkeit} m)`:"")+(inside(k.lat,k.lon)?"":" · außerhalb der Reviergrenze"):p?"Position: die der gewählten Einrichtung":"Noch keine Position. Optional: Standort oder Karte.";
+  $("kPosDel").style.display=own?"":"none"}
+$("kEinr").onchange=()=>{k.einr=$("kEinr").value;posK()};
+$("kGps").onclick=()=>{readK();getFix(p=>{k.lat=p.lat;k.lon=p.lng;k.genauigkeit=Math.round(p.acc);posK()})};
+$("kPosDel").onclick=()=>{delete k.lat;delete k.lon;delete k.genauigkeit;posK()};
+$("kTap").onclick=()=>{readK();closePanels();mode=null;pick=true;
+  hint('Tippe auf die Stelle, wo das Stück lag. <button>Abbrechen</button>');
+  $("hint").querySelector("button").onclick=()=>{pick=false;hint();show("pKill")}};
+map.on("click",ev=>{if(!pick)return;pick=false;hint();k.lat=ev.latlng.lat;k.lon=ev.latlng.lng;delete k.genauigkeit;writeK();show("pKill")});
+$("kSave").onclick=()=>{readK();k.geaendert=now();if(kNew)k.erstellt=k.geaendert;
+  const i=S.findIndex(x=>x.id===k.id);if(i>=0)S[i]=k;else S.push(k);
+  if(k.erleger)localStorage.setItem(SKE,k.erleger);
+  $("sJahr").innerHTML=`<option value="${jj(k.datum)}"></option>`;$("sJahr").value=jj(k.datum);
+  k=null;save();show("pStrecke")};
+function cancelK(){if(k&&kNew&&k.foto)fPut(k.id,null).catch(()=>{});k=null;pick=false;renderS();show("pStrecke")}
+$("kBack").onclick=cancelK;
+$("kDel").onclick=()=>{if(!k||!confirm(`Eintrag „${artN(k)} vom ${dDE(k.datum)}“ wirklich löschen?`))return;fPut(k.id,null).catch(()=>{});S=S.filter(x=>x.id!==k.id);k=null;save();show("pStrecke")};
+async function fotoK(){const id=k.id,f=k.foto?await fGet(id):null;if(!k||k.id!==id)return;
+  $("kFotoBox").style.display=f?"block":"none";if(f)$("kImg").src=f;$("kFotoDel").style.display=f?"":"none";$("kFotoLbl").textContent=f?"📷 Anderes Foto":"📷 Foto hinzufügen"}
+$("kFoto").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f||!k)return;
+  try{$("kFotoLbl").textContent="Foto wird verkleinert …";await fPut(k.id,await shrink(f));k.foto="lokal";
+    if(!kNew){const s=S.find(x=>x.id===k.id);if(s){s.foto="lokal";save()}}fotoK()}catch(e){alert("Foto konnte nicht gespeichert werden: "+e.message);fotoK()}};
+$("kFotoDel").onclick=async()=>{if(!k||!confirm("Foto entfernen?"))return;await fPut(k.id,null);k.foto="";
+  if(!kNew){const s=S.find(x=>x.id===k.id);if(s){s.foto="";save()}}fotoK()};
+$("kImg").onclick=()=>{const w=window.open();if(w)w.document.write('<img src="'+$("kImg").src+'" style="max-width:100%">')};
+
+// ---- Export / Sicherung ----
+const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+const csv=rows=>"\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n");
+const dec=(v,n)=>v===""||v==null||!isFinite(v)?"":(+v).toFixed(n).replace(".",",");
+$("sCsv").onclick=()=>{const n=lfd();
+  const rows=[["Jagdjahr","Lfd. Nr.","Datum","Uhrzeit","Wildart","Geschlecht","Altersklasse","Abgang","Jagdart","Gewicht aufgebrochen (kg)","Erleger","Ort / Einrichtung","Breite","Länge","Wildmarke / Trichinen-Nr.","Verwertung","Notiz"],
+    ...[...S].sort(srt).map(s=>{const p=posOf(s);return[jjL(jj(s.datum)),n[s.id],dDE(s.datum),s.zeit,artN(s),gesN(s),s.ak,ABG[s.abgang],s.jagdart,dec(s.kg,1),s.erleger,ortN(s),p?dec(p[0],6):"",p?dec(p[1],6):"",s.marke,s.verwertung,s.notiz]})];
+  dl(`Streckenbuch_BG3_${stamp()}.csv`,csv(rows),"text/csv")};
+$("sCsvSum").onclick=()=>{const y=+$("sJahr").value,l=S.filter(s=>jj(s.datum)===y);const m={};
+  for(const s of l){const key=[artN(s),gesN(s)||"unbekannt",s.ak||"–"].join("\u0001");m[key]=m[key]||[0,0];m[key][0]++;if(isFall(s))m[key][1]++}
+  const rows=[["Jagdjahr "+jjL(y),"GJB Bad Godesberg III"],[],["Wildart","Geschlecht","Altersklasse","Anzahl","davon Fallwild"],...Object.entries(m).sort().map(([k,v])=>[...k.split("\u0001"),v[0],v[1]]),[],["Summe","","",l.length,l.filter(isFall).length]];
+  dl(`Jahresstrecke_BG3_${jjL(y).replace("/","-")}.csv`,csv(rows),"text/csv")};
+$("sBak").onclick=async()=>{const out=[];for(const s of S){const o={...s};if(s.foto){const d=await fGet(s.id);if(d)o.foto_data=d}out.push(o)}
+  if(await dl(`Streckenbuch_BG3_Sicherung_${stamp()}.json`,JSON.stringify({format:"gjb_bg3_streckenbuch",version:1,gesichert:now(),eintraege:out}),"application/json")){localStorage.setItem(SKB,now());renderS()}};
+$("sImpB").onclick=()=>$("sImp").click();
+$("sImp").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f)return;let j;
+  try{j=JSON.parse(await f.text())}catch(e){return alert("Datei konnte nicht gelesen werden: "+e.message)}
+  const l=Array.isArray(j)?j:j&&j.eintraege;if(!Array.isArray(l)||(!Array.isArray(j)&&j.format!=="gjb_bg3_streckenbuch"))return alert("Das ist keine Sicherung des Streckenbuchs.");
+  let neu=0,upd=0;
+  for(const x of l){if(!x||!x.id||!/^\d{4}-\d\d-\d\d$/.test(x.datum||""))continue;const o={...x};const fd=o.foto_data;delete o.foto_data;
+    const i=S.findIndex(s=>s.id===o.id);if(i>=0&&(S[i].geaendert||"")>=(o.geaendert||""))continue;
+    if(fd){await fPut(o.id,fd);o.foto="lokal"}
+    if(i>=0){S[i]=o;upd++}else{S.push(o);neu++}}
+  save();alert(`${neu} neue und ${upd} aktualisierte Einträge übernommen.`)};
+
+renderS();
+})();
+</script>
+<!--/STRECKE-->
+</body>
 </html>
