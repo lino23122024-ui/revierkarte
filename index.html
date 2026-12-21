@@ -759,9 +759,11 @@ textarea{min-height:70px}
 
 <div class="panel" id="pMenu">
   <h2>Daten &amp; Sicherung<button data-close>✕</button></h2>
-  <p class="muted">Die Einrichtungen werden auf diesem Gerät im Browser gespeichert. Mach nach dem Eintragen eine Sicherung, damit nichts verloren geht, wenn der Browserspeicher gelöscht wird.</p>
+  <p class="muted"><b>Fest speichern:</b> Tippe auf „An Claude schicken“ und teile die Datei mit der Claude-App (oder sichere sie in „Dateien“ und lade sie im Chat hoch). Claude übernimmt die Einrichtungen dann fest in die Karte, sodass sie beim nächsten Öffnen auf jedem Gerät da sind.</p>
+  <p class="muted">Bis dahin werden neue Einträge nur auf diesem Gerät im Browser gespeichert. Mach nach dem Eintragen eine Sicherung, damit nichts verloren geht, wenn der Browserspeicher gelöscht wird.</p>
   <div class="btns">
-    <button class="p" id="xJson">Sicherung speichern (GeoJSON)</button>
+    <button class="p" id="xSend">An Claude schicken (fest in die Karte übernehmen)</button>
+    <button id="xJson">Sicherung speichern (GeoJSON)</button>
     <button id="xKml">Export KML (Google My Maps / Earth)</button>
     <button id="xGpx">Export GPX (GPS-Gerät, OsmAnd, Locus)</button>
     <button id="xCsv">Export Liste (CSV/Excel)</button>
@@ -872,6 +874,7 @@ function openEdit(id,isNew){
   $("fKontr").value=e.kontrolle||"";$("fNotiz").value=e.notiz||"";
   $("fPos").textContent=`Position: ${e.lat.toFixed(6)}, ${e.lon.toFixed(6)}`+(e.genauigkeit?` (GPS ±${e.genauigkeit} m)`:"")+(inside(e.lat,e.lon)?"":" · außerhalb der Reviergrenze");
   show("pEdit");
+  if(isNew)setTimeout(()=>$("fName").focus(),50);
   if(!map.getBounds().contains([e.lat,e.lon]))map.panTo([e.lat,e.lon]);
 }
 function readForm(e){e.nr=$("fNr").value.trim();e.name=$("fName").value.trim();e.typ=$("fTyp").value;e.zustand=$("fZust").value;e.kontrolle=$("fKontr").value;e.notiz=$("fNotiz").value;e.geaendert=now()}
@@ -934,14 +937,17 @@ function inside(lat,lon){
 
 // ---------- Export / Import ----------
 $("bMenu").onclick=()=>{const t=localStorage.getItem(LSB);$("lastBackup").textContent=t?"Letzte Sicherung: "+new Date(t).toLocaleString("de-DE"):"Noch keine Sicherung gemacht.";show("pMenu")};
-function dl(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+async function dl(name,text,type){
+  try{const f=new File([text],name,{type:type||"application/octet-stream"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});return true}}catch(e){if(e.name==="AbortError")return false}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return true}
 const stamp=()=>new Date().toISOString().slice(0,10);
 const xml=s=>esc(s);
 function label(e){return [e.nr,e.name].filter(Boolean).join(" ")||TYPES[e.typ].n}
-$("xJson").onclick=()=>{
-  const fc={type:"FeatureCollection",name:"Reviereinrichtungen GJB Bad Godesberg III",features:data.map(e=>({type:"Feature",geometry:{type:"Point",coordinates:[+e.lon.toFixed(7),+e.lat.toFixed(7)]},properties:{...e,art:TYPES[e.typ]?.n,lat:undefined,lon:undefined}}))};
-  dl(`Reviereinrichtungen_BG3_${stamp()}.geojson`,JSON.stringify(fc,null,1),"application/geo+json");localStorage.setItem(LSB,now());
-};
+function geojson(){return {type:"FeatureCollection",name:"Reviereinrichtungen GJB Bad Godesberg III",features:data.map(e=>({type:"Feature",geometry:{type:"Point",coordinates:[+e.lon.toFixed(7),+e.lat.toFixed(7)]},properties:{...e,art:TYPES[e.typ]?.n,lat:undefined,lon:undefined}}))}}
+async function backup(){if(await dl(`Reviereinrichtungen_BG3_${stamp()}.geojson`,JSON.stringify(geojson(),null,1),"application/geo+json"))localStorage.setItem(LSB,now())}
+$("xJson").onclick=backup;
+$("xSend").onclick=backup;
 $("xKml").onclick=()=>{
   const col=h=>"ff"+h.slice(5,7)+h.slice(3,5)+h.slice(1,3);
   const styles=Object.entries(TYPES).map(([k,t])=>`<Style id="${k}"><IconStyle><color>${col(t.c)}</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`).join("");
@@ -987,7 +993,21 @@ function guessTyp(s){s=String(s).toLowerCase();
   if(/kirr/.test(s))return"kirrung";if(/salz|lecke/.test(s))return"salz";if(/fütter|fuetter/.test(s))return"fuetterung";if(/acker|äsung/.test(s))return"wildacker";if(/kamera|cam/.test(s))return"kamera";
   if(/sitz|hoch/.test(s))return"hochsitz";return"sonst"}
 
+async function loadShared(){
+  if(!location.protocol.startsWith("http"))return;
+  try{const r=await fetch("einrichtungen.geojson",{cache:"no-store"});if(!r.ok)return;const j=await r.json();
+    const seen=JSON.parse(localStorage.getItem(LS+"_seen")||"{}");let ch=false;
+    for(const f of j.features||[]){if(!f.geometry||f.geometry.type!=="Point")continue;
+      const e={...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]};delete e.art;if(!e.id)continue;
+      const ex=byId(e.id);
+      if(e.geloescht){if(ex){data=data.filter(x=>x.id!==e.id);ch=true}continue}
+      if(!ex){if(seen[e.id]&&seen[e.id]>=e.geaendert)continue;data.push(e);ch=true}
+      else if((e.geaendert||"")>(ex.geaendert||"")){Object.assign(ex,e);ch=true}
+      seen[e.id]=e.geaendert||"1"}
+    localStorage.setItem(LS+"_seen",JSON.stringify(seen));if(ch)persist()}catch(e){}
+}
 render();
+loadShared();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");</script></body>
