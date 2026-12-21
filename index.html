@@ -670,9 +670,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <style>
 :root{--grn:#2f4a2a;--grn2:#46693e;--bg:#f6f4ee;--red:#c62828}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px;color:#222;background:#222}
-#map{position:absolute;inset:0;background:#3b4636}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-size:15px;color:#222;background:#222}
+#map{position:absolute;left:0;right:0;top:0;height:100%;height:100dvh;background:#3b4636}
 .bar{position:absolute;left:0;right:0;top:0;z-index:1000;display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:rgba(47,74,42,.92);color:#fff}
+@media (max-width:430px){.bar h1 small{display:none}.bar button{padding:7px 8px}}
 .bar h1{font-size:15px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar small{opacity:.75;font-weight:normal}
 button{font:inherit;border:0;border-radius:8px;padding:8px 11px;background:#fff;color:var(--grn);font-weight:600;cursor:pointer}
@@ -680,7 +681,7 @@ button.p{background:var(--grn2);color:#fff}
 button.d{background:var(--red);color:#fff}
 .bar button{background:rgba(255,255,255,.15);color:#fff;padding:7px 10px}
 .bar button.on{background:#fff;color:var(--grn)}
-.fab{position:absolute;z-index:1000;right:12px;display:flex;flex-direction:column;gap:10px;bottom:calc(env(safe-area-inset-bottom) + 24px)}
+.fab{position:absolute;z-index:1000;right:12px;display:flex;flex-direction:column;gap:10px;bottom:calc(env(safe-area-inset-bottom) + 40px)}
 .fab button{width:52px;height:52px;border-radius:50%;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.4);padding:0}
 .fab button.on{background:#1976d2;color:#fff}
 #hint{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 56px);background:#fffbe6;color:#333;padding:8px 12px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;max-width:92vw;text-align:center}
@@ -716,6 +717,7 @@ textarea{min-height:70px}
 <div id="map"></div>
 <div class="bar">
   <h1>GJB Bad Godesberg III <small id="cnt"></small></h1>
+  <button id="bAddTop" class="on" title="Einrichtung eintragen">＋ Eintragen</button>
   <button id="bLayer" title="Kartenart">Topo</button>
   <button id="bList">Liste</button>
   <button id="bMenu">☰</button>
@@ -845,6 +847,7 @@ function closePanels(){document.querySelectorAll(".panel").forEach(p=>p.style.di
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closePanels);
 function show(id){closePanels();$(id).style.display="block"}
 
+$("bAddTop").onclick=()=>$("bAdd").onclick();
 $("bAdd").onclick=()=>{closePanels();
   hint('Tippe auf die Karte, wo die Einrichtung steht, <br>oder <button id="hGps" class="p" style="margin:6px 0 0">an meinem Standort</button><button>Abbrechen</button>');
   mode={kind:"add"};
@@ -1010,5 +1013,5 @@ render();
 loadShared();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 </script>
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");</script></body>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").then(r=>r.update());let rl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl){rl=false;location.reload()}});</script></body>
 </html>
