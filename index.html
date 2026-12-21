@@ -1042,7 +1042,15 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 .kmk{width:22px;height:22px;border-radius:50%;background:#b71c1c;border:2px solid #fff;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .kico{background:#b71c1c}
 .k-fall{background:#757575}
+#sPrint{position:fixed;inset:0;z-index:3000;background:#fff;color:#000;overflow:auto;display:none;-webkit-overflow-scrolling:touch}
+#sPrint .tb{position:sticky;top:0;display:flex;gap:8px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--grn)}
+#sPrint .tb button{padding:7px 10px}
+#sDoc{padding:14px;max-width:1000px;margin:0 auto}
+@media screen{#sDoc{overflow-x:auto}#sDoc table{min-width:680px}}
+@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+ body>*:not(#sPrint){display:none!important}#sPrint{position:static;display:block!important;overflow:visible}#sPrint .tb{display:none}#sDoc{padding:0;max-width:none}}
 </style>
+<div id="sPrint"><div class="tb"><button class="p" id="pDruck">Drucken / PDF</button><button id="pTeil">Als Datei teilen</button><button id="pZu">Schließen</button></div><div id="sDoc"></div></div>
 <div class="panel" id="pStrecke">
   <h2>Streckenbuch<button data-sclose>✕</button></h2>
   <div class="row" style="align-items:flex-end">
@@ -1060,6 +1068,12 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
     <button id="sCsv">Alle Einträge als CSV (Excel)</button>
     <button id="sCsvSum">Jahresstrecke als CSV</button>
     <button id="sImpB">Sicherung einlesen</button>
+  </div>
+  <h2 style="margin-top:18px">Streckenliste</h2>
+  <p class="muted">Fertige Streckenliste des gewählten Jagdjahres mit Jahresstrecke und Einzelnachweis, zum Drucken, als PDF oder zum Weiterleiten.</p>
+  <label>Jagdausübungsberechtigte(r) (erscheint auf der Liste)</label><input id="sJab" placeholder="Name">
+  <div class="btns">
+    <button class="p" id="sListe">Streckenliste anzeigen</button>
   </div>
   <input type="file" id="sImp" accept=".json,application/json" style="display:none">
   <p class="muted" id="sLast"></p>
@@ -1252,6 +1266,45 @@ $("sImp").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!
     if(fd){await fPut(o.id,fd);o.foto="lokal"}
     if(i>=0){S[i]=o;upd++}else{S.push(o);neu++}}
   save();alert(`${neu} neue und ${upd} aktualisierte Einträge übernommen.`)};
+
+// ---- Streckenliste ----
+const SKJ="gjb_bg3_strecke_jab";
+$("sJab").value=localStorage.getItem(SKJ)||"";$("sJab").oninput=()=>localStorage.setItem(SKJ,$("sJab").value.trim());
+const DOC_CSS=`#sDoc{font:12px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:#000}
+#sDoc h1{font-size:19px;margin:0 0 2px}#sDoc h3{font-size:14px;margin:16px 0 4px}
+#sDoc table{width:100%;border-collapse:collapse;margin:4px 0 6px;page-break-inside:auto}
+#sDoc th,#sDoc td{border:1px solid #888;padding:3px 5px;text-align:left;vertical-align:top}
+#sDoc th{background:#eee}#sDoc td.n,#sDoc th.n{text-align:right}#sDoc tr{page-break-inside:avoid}
+#sDoc .kopf{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:6px}
+#sDoc .sum td{font-weight:700}#sDoc .unt{display:flex;gap:40px;margin-top:40px}#sDoc .unt div{flex:1;border-top:1px solid #000;padding-top:3px}
+#sDoc .klein{font-size:10px;color:#444}`;
+function listeHTML(){
+  const y=+$("sJahr").value,l=S.filter(s=>jj(s.datum)===y).sort(srt),n=lfd();
+  const order=Object.keys(ARTEN),grp={};
+  for(const s of l){const a=ARTEN[s.art]||ARTEN.sonst;const key=artN(s);(grp[key]=grp[key]||{a,o:order.indexOf(s.art),l:[]}).l.push(s)}
+  const cnt=(arr,f)=>arr.filter(f).length;
+  let sum="";let tot=[0,0,0,0];
+  for(const [name,g] of Object.entries(grp).sort((a,b)=>a[1].o-b[1].o||a[0].localeCompare(b[0]))){
+    const gs=[["m",g.a.g?g.a.g[0]:"männlich"],["w",g.a.g?g.a.g[1]:"weiblich"],["u","unbekannt"]];
+    const aks=[...g.a.ak,""];let first=true;const rows=[];
+    for(const [gk,gn] of gs)for(const ak of aks){const x=g.l.filter(s=>(s.ges||"u")===gk&&(s.ak||"")===ak);if(!x.length)continue;
+      const e=cnt(x,s=>s.abgang==="erlegt"),fv=cnt(x,s=>s.abgang==="fallwild_verkehr"),fs=cnt(x,s=>s.abgang==="fallwild_sonst");
+      rows.push([gn,ak||"–",e,fv,fs,x.length]);tot[0]+=e;tot[1]+=fv;tot[2]+=fs;tot[3]+=x.length}
+    rows.forEach((r,i)=>{sum+=`<tr>${i===0?`<td rowspan="${rows.length+(rows.length>1?1:0)}"><b>${esc(name)}</b></td>`:""}<td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${r[2]||""}</td><td class="n">${r[3]||""}</td><td class="n">${r[4]||""}</td><td class="n">${r[5]}</td></tr>`});
+    if(rows.length>1)sum+=`<tr class="sum"><td colspan="2">zusammen</td><td class="n">${cnt(g.l,s=>s.abgang==="erlegt")||""}</td><td class="n">${cnt(g.l,s=>s.abgang==="fallwild_verkehr")||""}</td><td class="n">${cnt(g.l,s=>s.abgang==="fallwild_sonst")||""}</td><td class="n">${g.l.length}</td></tr>`}
+  const einz=l.map(s=>`<tr><td class="n">${n[s.id]}</td><td>${dDE(s.datum)}${s.zeit?" "+s.zeit:""}</td><td>${esc(artN(s))}</td><td>${esc(gesN(s))}</td><td>${esc(s.ak||"")}</td><td>${esc(ABG[s.abgang]||"")}</td><td>${esc(s.jagdart||"")}</td><td class="n">${s.kg!==""&&s.kg!=null?esc(dec(s.kg,1)):""}</td><td>${esc(ortN(s))}</td><td>${esc(s.erleger||"")}</td><td>${esc(s.marke||"")}</td></tr>`).join("");
+  const jab=$("sJab").value.trim();
+  return `<div class="kopf"><div><h1>Streckenliste Jagdjahr ${jjL(y)}</h1>1. April ${y} bis 31. März ${y+1}</div><div>Jagdbezirk: <b>GJB Bad Godesberg III</b> (Bonn)<br>Jagdausübungsberechtigte(r): <b>${esc(jab)||"______________________"}</b><br>Stand: ${new Date().toLocaleDateString("de-DE")}</div></div>
+<h3>1. Jahresstrecke</h3>${l.length?`<table><tr><th>Wildart</th><th>Geschlecht</th><th>Altersklasse</th><th class="n">erlegt</th><th class="n">Fallwild Verkehr</th><th class="n">Fallwild sonstiges</th><th class="n">gesamt</th></tr>${sum}<tr class="sum"><td colspan="3">Gesamtstrecke</td><td class="n">${tot[0]}</td><td class="n">${tot[1]}</td><td class="n">${tot[2]}</td><td class="n">${tot[3]}</td></tr></table>`:"<p>Im Jagdjahr wurde kein Wild erlegt und kein Fallwild festgestellt.</p>"}
+<h3>2. Einzelnachweis</h3>${l.length?`<table><tr><th class="n">Nr.</th><th>Datum</th><th>Wildart</th><th>Geschlecht</th><th>Altersklasse</th><th>Abgang</th><th>Jagdart</th><th class="n">kg aufgebr.</th><th>Ort / Einrichtung</th><th>Erleger</th><th>Wildmarke / Trichinen-Nr.</th></tr>${einz}</table>`:"<p>–</p>"}
+<p class="klein">Die Angaben wurden nach bestem Wissen gemacht.</p>
+<div class="unt"><div>Ort, Datum</div><div>Unterschrift Jagdausübungsberechtigte(r)</div></div>`}
+$("sListe").onclick=()=>{$("sDoc").innerHTML=listeHTML();$("sPrint").style.display="block";$("sPrint").scrollTop=0};
+$("pZu").onclick=()=>{$("sPrint").style.display="none"};
+$("pDruck").onclick=()=>{try{window.print()}catch(e){alert("Drucken ist hier nicht möglich. Nutze „Als Datei teilen“ und drucke aus der Dateien-App.")}};
+$("pTeil").onclick=()=>{const y=jjL(+$("sJahr").value);
+  dl(`Streckenliste_BG3_${y.replace("/","-")}.html`,`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Streckenliste ${y} GJB Bad Godesberg III</title><style>body{margin:0}${DOC_CSS}@page{size:A4 landscape;margin:12mm}</style></head><body><div id="sDoc">${$("sDoc").innerHTML}</div></body></html>`,"text/html")};
+{const st=document.createElement("style");st.textContent=DOC_CSS+"@page{size:A4 landscape;margin:12mm}";document.head.appendChild(st)}
 
 renderS();
 })();
