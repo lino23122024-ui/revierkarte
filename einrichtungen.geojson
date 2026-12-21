@@ -1,1 +1,27 @@
-{"type":"FeatureCollection","features":[]}
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     7.1993011,
+     50.6473788
+    ]
+   },
+   "properties": {
+    "id": "emxx4twbmsisq",
+    "nr": "1",
+    "name": "Pferdewiese",
+    "typ": "leiter",
+    "zustand": "gut",
+    "kontrolle": "",
+    "notiz": "",
+    "erstellt": "2026-12-21T10:28:44.386Z",
+    "geaendert": "2026-12-21T10:28:59.043Z",
+    "art": "Ansitzleiter"
+   }
+  }
+ ]
+}
